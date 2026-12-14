@@ -1,0 +1,93 @@
+{
+  "case_id": "demo-fictional-case",
+  "slides": [
+    {
+      "layout": "Title Slide",
+      "purpose": "cover",
+      "claim": "Robust Classification under Label Noise",
+      "items": [
+        {"kind": "placeholder", "type": "ctrTitle",
+         "lines": ["Robust Classification under Label Noise"]},
+        {"kind": "placeholder", "type": "subTitle",
+         "lines": ["Confidence Reweighting", "Example (fictional)"]}
+      ],
+      "evidence": [],
+      "speaker_notes": "Introduce the paper title and the core idea in one sentence.",
+      "source_loc": "title"
+    },
+    {
+      "layout": "Title and Content",
+      "purpose": "problem",
+      "claim": "Deep classifiers overfit corrupted labels, and discarding noisy samples loses information at high noise.",
+      "items": [
+        {"kind": "placeholder", "type": "title",
+         "lines": ["Problem"]},
+        {"kind": "placeholder", "idx": 1,
+         "lines": ["Random label flipping in training", "Discard/relabel heuristics lose information at high noise", "Need: keep all samples, correct the loss"],
+         "levels": [0, 0, 0]}
+      ],
+      "evidence": [
+        {"ref": "§1", "locator": "§1", "type": "section",
+         "claim_supported": "problem statement"}
+      ],
+      "speaker_notes": "Transition from cover. Emphasize the high-noise regime where discarding samples hurts.",
+      "source_loc": "§1"
+    },
+    {
+      "layout": "Title and Content",
+      "purpose": "method",
+      "claim": "Confidence Reweighting keeps every sample and down-weights inconsistent ones.",
+      "items": [
+        {"kind": "placeholder", "type": "title",
+         "lines": ["Method: Confidence Reweighting"]},
+        {"kind": "placeholder", "idx": 1,
+         "lines": ["Keep every sample", "Down-weight loss when predicted confidence disagrees with label", "Weight w_i = exp(-gamma * (1 - p_i))"],
+         "levels": [0, 0, 1]}
+      ],
+      "evidence": [
+        {"ref": "Eq. (4)", "locator": "§2", "type": "equation",
+         "claim_supported": "reweighting definition"}
+      ],
+      "speaker_notes": "Point to Eq. (4). gamma controls how strongly inconsistent samples are down-weighted.",
+      "source_loc": "§2, Eq. (4)"
+    },
+    {
+      "layout": "Title and Content",
+      "purpose": "results",
+      "claim": "CR keeps high accuracy at 20% noise (92.3%) while baselines drop.",
+      "items": [
+        {"kind": "placeholder", "type": "title",
+         "lines": ["Results"]},
+        {"kind": "placeholder", "idx": 1,
+         "lines": ["Noise 5% / 10% / 20%", "CR at 20%: 92.3% ± 1.1", "Baseline A 71.1% / Baseline B 65.8%"],
+         "levels": [0, 1, 1]}
+      ],
+      "evidence": [
+        {"ref": "Fig. 1", "locator": "§3", "type": "figure",
+         "caption": "accuracy across noise levels", "claim_supported": "main result"},
+        {"ref": "Table 1", "locator": "§3", "type": "table",
+         "claim_supported": "ablation numbers"}
+      ],
+      "speaker_notes": "Emphasize the 20% noise gap (92.3 vs 65.8). Error bars are 5 repeats. See Fig. 1.",
+      "source_loc": "§3, Fig. 1, Table 1"
+    },
+    {
+      "layout": "Title and Content",
+      "purpose": "limitations",
+      "claim": "CR assumes label-independent noise; instance-dependent noise is untested.",
+      "items": [
+        {"kind": "placeholder", "type": "title",
+         "lines": ["Limitations"]},
+        {"kind": "placeholder", "idx": 1,
+         "lines": ["Assumes label-independent noise", "Instance-dependent noise not tested"],
+         "levels": [0, 0]}
+      ],
+      "evidence": [
+        {"ref": "§4", "locator": "§4", "type": "section",
+         "claim_supported": "stated limitation"}
+      ],
+      "speaker_notes": "Be upfront about the scope. If asked, this is future work.",
+      "source_loc": "§4"
+    }
+  ]
+}

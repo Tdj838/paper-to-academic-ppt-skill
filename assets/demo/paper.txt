@@ -1,0 +1,24 @@
+Synthetic paper (fictional, for interface demonstration only)
+
+Title: Robust Classification under Label Noise via Confidence Reweighting
+
+1 Introduction
+Deep classifiers overfit to corrupted labels. We study the setting where a
+fraction of training labels is flipped at random. Prior methods either
+discard suspected noisy samples or relabel them heuristically, which loses
+information when the noise fraction is high.
+
+2 Method
+We propose Confidence Reweighting (CR), which keeps every sample but
+down-weights the loss of samples whose predicted confidence is inconsistent
+with the given label. We evaluate at noise fractions of 5%, 10%, and 20%.
+
+3 Results
+Fig. 1 shows accuracy across noise levels. At 20% noise, CR reaches 92.3%
+(+/- 1.1) while baseline A reaches 71.1% and baseline B reaches 65.8%.
+Table 1 reports the same numbers with ablation of the reweighting term.
+Eq. (4) defines the reweighting weight w_i = exp(-gamma * (1 - p_i)).
+
+4 Discussion and Limitations
+The gain is largest at high noise. CR assumes the noise is label-independent;
+its behavior under instance-dependent noise is not tested here.

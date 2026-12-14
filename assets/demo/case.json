@@ -1,0 +1,14 @@
+{
+  "case_id": "demo-fictional-case",
+  "paper": "/input/paper.pdf",
+  "template": "/input/template.pptx",
+  "audience": "peer researchers",
+  "time_minutes": 8,
+  "max_slides": 8,
+  "language": "en",
+  "output_contract": {
+    "deck": "path to editable deck file",
+    "slides": "page-level outline",
+    "evidence_map": "page-to-source mapping"
+  }
+}
