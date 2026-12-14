@@ -30,7 +30,7 @@ def main():
         print("plan not found: %s" % args.plan, file=sys.stderr)
         return 2
 
-    with open(args.plan, "r", encoding="utf-8") as f:
+    with open(args.plan, "r", encoding="utf-8-sig") as f:
         plan = json.load(f)
 
     try:

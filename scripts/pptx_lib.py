@@ -472,44 +472,62 @@ def _make_slide_xml(spTree):
     return sld
 
 
-def _make_notes_slide_xml(notes_text):
+def _notes_body_ph_type(sp):
+    nvPr = sp.find(_p("nvSpPr") + "/" + _p("nvPr"))
+    if nvPr is None:
+        return None
+    ph = nvPr.find(_p("ph"))
+    return ph.get("type") if ph is not None else None
+
+
+def _make_notes_slide_xml(notes_text, notes_master_el=None):
     notes = ET.Element(_p("notes"))
     cSld = ET.SubElement(notes, _p("cSld"))
-    spTree = ET.SubElement(cSld, _p("spTree"))
-    nvGrpSpPr = ET.SubElement(spTree, _p("nvGrpSpPr"))
-    ET.SubElement(nvGrpSpPr, _p("cNvPr")).set("id", "1")
-    ET.SubElement(nvGrpSpPr, _p("cNvGrpSpPr"))
-    ET.SubElement(nvGrpSpPr, _p("nvPr"))
-    grpSpPr = ET.SubElement(spTree, _p("grpSpPr"))
-    xfrm = ET.SubElement(grpSpPr, _a("xfrm"))
-    off = ET.SubElement(xfrm, _a("off"))
-    off.set("x", "0"); off.set("y", "0")
-    ext = ET.SubElement(xfrm, _a("ext"))
-    ext.set("cx", "0"); ext.set("cy", "0")
-    chOff = ET.SubElement(xfrm, _a("chOff"))
-    chOff.set("x", "0"); chOff.set("y", "0")
-    chExt = ET.SubElement(xfrm, _a("chExt"))
-    chExt.set("cx", "0"); chExt.set("cy", "0")
-    # notes body placeholder
-    sp = ET.SubElement(spTree, _p("sp"))
-    nvSpPr = ET.SubElement(sp, _p("nvSpPr"))
-    ET.SubElement(nvSpPr, _p("cNvPr")).set("id", "2")
-    ET.SubElement(nvSpPr, _p("cNvSpPr"))
-    nvPr = ET.SubElement(nvSpPr, _p("nvPr"))
-    ph = ET.SubElement(nvPr, _p("ph"))
-    ph.set("type", "body")
-    ph.set("idx", "1")
-    spPr = ET.SubElement(sp, _p("spPr"))
-    xfrm2 = ET.SubElement(spPr, _a("xfrm"))
-    ET.SubElement(xfrm2, _a("off")).set("x", "457200")
-    ET.SubElement(xfrm2, _a("off")).set("y", "457200")
-    ET.SubElement(xfrm2, _a("ext")).set("cx", "8229600")
-    ET.SubElement(xfrm2, _a("ext")).set("cy", "5943600")
-    txBody = ET.SubElement(sp, _p("txBody"))
-    ET.SubElement(txBody, _a("bodyPr"))
-    ET.SubElement(txBody, _a("lstStyle"))
-    for line in (notes_text or "").split("\n"):
-        txBody.append(_paragraph(line, 0))
+    spTree = _new_spTree()
+    shape_id = 2
+    filled_body = False
+    if notes_master_el is not None:
+        for sp in notes_master_el.iter(_p("sp")):
+            ptype = _notes_body_ph_type(sp)
+            if ptype is None:
+                continue
+            clone = copy.deepcopy(sp)
+            cNvPr = clone.find(_p("nvSpPr") + "/" + _p("cNvPr"))
+            if cNvPr is not None:
+                cNvPr.set("id", str(shape_id))
+            if ptype == "body":
+                txBody = clone.find(_p("txBody"))
+                if txBody is None:
+                    txBody = ET.SubElement(clone, _p("txBody"))
+                _set_txBody_text(txBody, (notes_text or "").split("\n"),
+                                 None)
+                filled_body = True
+            spTree.append(clone)
+            shape_id += 1
+    if notes_text and not filled_body:
+        # fallback: a simple body placeholder when no notes master body exists
+        sp = ET.Element(_p("sp"))
+        nvSpPr = ET.SubElement(sp, _p("nvSpPr"))
+        ET.SubElement(nvSpPr, _p("cNvPr")).set("id", str(shape_id))
+        ET.SubElement(nvSpPr, _p("cNvSpPr"))
+        nvPr = ET.SubElement(nvSpPr, _p("nvPr"))
+        ph = ET.SubElement(nvPr, _p("ph"))
+        ph.set("type", "body"); ph.set("idx", "1")
+        spPr = ET.SubElement(sp, _p("spPr"))
+        xfrm2 = ET.SubElement(spPr, _a("xfrm"))
+        ET.SubElement(xfrm2, _a("off")).set("x", "457200")
+        ET.SubElement(xfrm2, _a("off")).set("y", "457200")
+        ET.SubElement(xfrm2, _a("ext")).set("cx", "8229600")
+        ET.SubElement(xfrm2, _a("ext")).set("cy", "5943600")
+        txBody = ET.SubElement(sp, _p("txBody"))
+        ET.SubElement(txBody, _a("bodyPr"))
+        ET.SubElement(txBody, _a("lstStyle"))
+        for line in (notes_text or "").split("\n"):
+            txBody.append(_paragraph(line, 0))
+        spTree.append(sp)
+    cSld.append(spTree)
+    clrMapOvr = ET.SubElement(notes, _p("clrMapOvr"))
+    ET.SubElement(clrMapOvr, _a("masterClrMapping"))
     return notes
 
 
@@ -593,12 +611,28 @@ def build_deck(template_path, plan, out_path, images_dir=None):
                         if (m := re.match(r"ppt/media/image(\d+)\..*", n))],
                        default=0)
 
+    # notes master (if the template has one) so notes slides can reference it
+    notes_master_abs = None
+    for rel in pres_rels:
+        if rel["type"].endswith("/notesMaster"):
+            notes_master_abs = resolve_target("ppt", rel["target"])
+            break
+    if notes_master_abs is None:
+        for n in parts:
+            if re.match(r"ppt/notesMasters/notesMaster\d+\.xml$", n):
+                notes_master_abs = n
+                break
+    notes_master_el = None
+    if notes_master_abs and notes_master_abs in parts:
+        try:
+            notes_master_el = _parse(parts[notes_master_abs])
+        except Exception:  # noqa: BLE001
+            notes_master_el = None
+
     # collect new parts
     new_slide_names = []          # (slide_part, layout_path, notes_text)
-    new_notes = []                # (notes_part, slide_part, notes_text)
     ct_overrides = []
     ct_defaults = []
-    media_rels = []               # (slide_part, rel_id, target_part, ext)
 
     slides = plan.get("slides", [])
     if not slides:
@@ -618,8 +652,9 @@ def build_deck(template_path, plan, out_path, images_dir=None):
 
         spTree = _new_spTree()
         shape_id = 2
-        slide_image_rels = []   # (rel_id, target, ext, alt, geometry)
+        slide_image_rels = []   # (rel_id, target_part, ext, img_path, item)
         slide_notes_text = slide.get("speaker_notes") or ""
+        slide_rid_counter = 1   # rId1 reserved for the slide layout
 
         for item in slide.get("items", []):
             kind = item.get("kind", "placeholder")
@@ -663,7 +698,8 @@ def build_deck(template_path, plan, out_path, images_dir=None):
                     if ext not in ("png", "jpg", "jpeg"):
                         ext = "png"
                     next_rel_num += 1
-                    rel_id = "rId%d" % next_rel_num
+                    slide_rid_counter += 1
+                    rel_id = "rId%d" % slide_rid_counter
                     target_part = "ppt/media/image%d.%s" % (next_rel_num, ext)
                     slide_image_rels.append(
                         (rel_id, target_part, ext, img_path, item))
@@ -679,15 +715,13 @@ def build_deck(template_path, plan, out_path, images_dir=None):
         slide_xml = _make_slide_xml(spTree)
         parts[slide_part] = _serialize(slide_xml)
 
-        # slide rels: layout (rId1) + images + notes (assigned later)
+        # slide rels: layout (rId1) + images + notes
         slide_rels = []
         if layout_path:
             layout_target = posixpath.relpath(layout_path, "ppt/slides")
             slide_rels.append({"id": "rId1", "type": REL_SLIDE_LAYOUT,
                                "target": layout_target})
-        rid_counter = 1
         for (rel_id, target_part, ext, img_path, item) in slide_image_rels:
-            rid_counter += 1
             slide_rels.append({"id": rel_id, "type": REL_IMAGE,
                                "target": posixpath.relpath(target_part,
                                                            "ppt/slides")})
@@ -695,43 +729,42 @@ def build_deck(template_path, plan, out_path, images_dir=None):
             with open(img_path, "rb") as f:
                 parts[target_part] = f.read()
         if slide_notes_text.strip():
-            rid_counter += 1
-            notes_rel_id = "rId%d" % rid_counter
+            slide_rid_counter += 1
+            notes_rel_id = "rId%d" % slide_rid_counter
             notes_part = "ppt/notesSlides/notesSlide%d.xml" % num
             parts[notes_part] = _serialize(
-                _make_notes_slide_xml(slide_notes_text))
-            parts[_rels_path_for(notes_part)] = build_rels([
-                {"id": "rId1", "type": REL_SLIDE,
-                 "target": posixpath.relpath(slide_part, "ppt/notesSlides")},
-            ])
+                _make_notes_slide_xml(slide_notes_text, notes_master_el))
+            notes_rels = []
+            nrid = 1
+            if notes_master_abs and notes_master_abs in parts:
+                notes_rels.append({"id": "rId1", "type": REL_NOTES_MASTER,
+                                   "target": posixpath.relpath(
+                                       notes_master_abs, "ppt/notesSlides")})
+                nrid = 2
+            notes_rels.append({"id": "rId%d" % nrid, "type": REL_SLIDE,
+                               "target": posixpath.relpath(slide_part,
+                                                           "ppt/notesSlides")})
+            parts[_rels_path_for(notes_part)] = build_rels(notes_rels)
             slide_rels.append({"id": notes_rel_id, "type": REL_NOTES_SLIDE,
                                "target": posixpath.relpath(notes_part,
                                                            "ppt/slides")})
             ct_overrides.append(("/" + notes_part, CT_NOTES))
-            new_notes.append((notes_part, slide_part, slide_notes_text))
 
         parts[_rels_path_for(slide_part)] = build_rels(slide_rels)
         ct_overrides.append(("/" + slide_part, CT_SLIDE))
         new_slide_names.append((slide_part, layout_path, slide_notes_text))
 
     # register slides in presentation.xml and presentation rels
+    # (notes slides are referenced from their slide's rels, matching OOXML)
     for (slide_part, layout_path, _notes) in new_slide_names:
-        rid = "rId%d" % (next_rel_num + 1000 + int(
-            re.search(r"slide(\d+)", slide_part).group(1)))
+        slide_num = int(re.search(r"slide(\d+)", slide_part).group(1))
+        rid = "rId%d" % (1000 + slide_num)
         sldId = ET.SubElement(sldIdLst, _p("sldId"))
         sldId.set("id", str(next_id))
         sldId.set(_r("id"), rid)
         next_id += 1
         pres_rels.append({"id": rid, "type": REL_SLIDE,
                           "target": posixpath.relpath(slide_part, "ppt")})
-        if any(np == slide_part for (np, _sp, _t) in new_notes):
-            rid += "n"
-            pres_rels.append({"id": rid, "type": REL_NOTES_SLIDE,
-                              "target": posixpath.relpath(
-                                  "ppt/notesSlides/notesSlide%d.xml"
-                                  % int(re.search(r"slide(\d+)",
-                                                  slide_part).group(1)),
-                                  "ppt")})
 
     # deduplicate presentation rels by id
     pres_rels = _dedupe_rels(pres_rels)
