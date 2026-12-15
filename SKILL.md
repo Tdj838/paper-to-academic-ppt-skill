@@ -143,6 +143,13 @@ python3 /skills/weekly-skill/scripts/check_result_contract.py \
 
 ## 验证与最终交付
 
+`finalize`（或单独 `run_all.py assemble`）会以 `slideplan.json`/`evidence_map.json` 与真实
+校验结果为源，自动组装完整 `result.json`：自动回填契约字段、从 slideplan 的 `evidence` 派生
+`evidence_map` 与 `sources`、写入真实 `verification`（validate 的退出码）与 `run_meta`、把
+`status` 设为可核验的真实状态。因此**务必把每页证据写在 slideplan 的 `evidence` 数组里**
+（`ref/locator/type/caption`），模型只需复核并在 `finalize` 后补充 `human_confirm`/`uncertainty`
+等科学判断；不要依赖手写整个 result.json。
+
 1. **主线核验**：页序是问题→做法→证据→结论，不是章节搬运；每页一个 claim；页数 ≤ 上限。
 2. **保真核验**：数字/单位/方法名/结论方向与摘要逐字一致；编号对齐；示意图已标注、
    未冒充实验数据。
